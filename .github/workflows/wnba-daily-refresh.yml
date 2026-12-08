@@ -2,7 +2,7 @@ name: WNBA Daily Refresh
 
 on:
   schedule:
-    # 4 AM ET daily (WNBA season runs May-September)
+    # 4 AM ET daily (season gate below skips the offseason)
     - cron: "0 8 * * *"
   workflow_dispatch:
 
@@ -19,40 +19,62 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check WNBA season
+        id: season
+        shell: bash
+        run: |
+          month=$(date -u +%m)
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]] || (( 10#$month >= 5 && 10#$month <= 9 )); then
+            echo "active=true" >> "$GITHUB_OUTPUT"
+            echo "WNBA season active (or manual run); proceeding with refresh."
+          else
+            echo "active=false" >> "$GITHUB_OUTPUT"
+            echo "Outside the WNBA season; skipping nightly refresh."
+          fi
+
       - uses: actions/setup-python@v5
+        if: steps.season.outputs.active == 'true'
         with:
           python-version: "3.12"
 
       - name: Install dependencies
+        if: steps.season.outputs.active == 'true'
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
       - name: Fetch historical + daily data
+        if: steps.season.outputs.active == 'true'
         run: |
           python scripts/fetch_historical.py --seasons 2023,2024,2025
           python scripts/fetch_odds.py || true
           python scripts/fetch_injuries.py || true
 
       - name: Train models
+        if: steps.season.outputs.active == 'true'
         run: python scripts/train_models.py --seasons 2018,2019,2020,2021,2022,2023,2024,2025 --holdout-season 2025
 
       - name: Generate predictions
+        if: steps.season.outputs.active == 'true'
         run: |
           python scripts/generate_predictions.py --stage morning
           python scripts/generate_predictions.py --stage injury_report
           python scripts/generate_predictions.py --stage pre_tip
 
       - name: Publish data health
+        if: steps.season.outputs.active == 'true'
         run: python scripts/publish_data_health.py
 
       - name: Export web data
+        if: steps.season.outputs.active == 'true'
         run: python scripts/export_web_data.py
 
       - name: Validate web data
+        if: steps.season.outputs.active == 'true'
         run: python scripts/validate_web_data.py frontend/public/data
 
       - name: Commit updated data
+        if: steps.season.outputs.active == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
