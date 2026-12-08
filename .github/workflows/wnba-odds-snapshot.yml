@@ -25,8 +25,9 @@ jobs:
         shell: bash
         run: |
           month=$(date -u +%m)
-          if (( 10#$month >= 5 && 10#$month <= 9 )); then
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]] || (( 10#$month >= 5 && 10#$month <= 9 )); then
             echo "active=true" >> "$GITHUB_OUTPUT"
+            echo "WNBA season active (or manual run); proceeding with odds snapshot."
           else
             echo "active=false" >> "$GITHUB_OUTPUT"
             echo "Outside the WNBA season; skipping odds fetch."
