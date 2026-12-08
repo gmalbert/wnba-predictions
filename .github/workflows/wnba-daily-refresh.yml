@@ -46,10 +46,16 @@ jobs:
       - name: Publish data health
         run: python scripts/publish_data_health.py
 
+      - name: Export web data
+        run: python scripts/export_web_data.py
+
+      - name: Validate web data
+        run: python scripts/validate_web_data.py frontend/public/data
+
       - name: Commit updated data
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data_files/ || true
+          git add data_files/ frontend/public/data/ || true
           git commit -m "chore: nightly WNBA data refresh" || echo "No changes to commit"
           git push
