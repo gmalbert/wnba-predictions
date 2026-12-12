@@ -32,6 +32,27 @@ jobs:
             echo "Outside the WNBA season; skipping nightly refresh."
           fi
 
+      - name: Publish explicit offseason prediction status
+        if: steps.season.outputs.active != 'true'
+        run: python3 scripts/publish_offseason_status.py
+
+      - name: Validate offseason prediction data
+        if: steps.season.outputs.active != 'true'
+        run: python3 scripts/validate_web_data.py frontend/public/data
+
+      - name: Commit offseason prediction status
+        if: steps.season.outputs.active != 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet -- frontend/public/data/predictions.json; then
+            echo "Offseason prediction status is already current."
+          else
+            git add -- frontend/public/data/predictions.json
+            git commit -m "chore: publish WNBA offseason feed status"
+            git push
+          fi
+
       - uses: actions/setup-python@v5
         if: steps.season.outputs.active == 'true'
         with:
